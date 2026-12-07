@@ -1,0 +1,383 @@
+<template>
+  <div class="root" onclick="toggleKeepOn">
+    <div class="top-bar">
+      <div class="status-group">
+        <div class="{{ connected ? 'dot-on' : 'dot-off' }}"></div>
+        <text class="clock">{{ clockStr }}</text>
+      </div>
+      <div class="right-group">
+        <text class="battery">{{ batteryPct }}%</text>
+        <text class="gear-btn" onclick="openSettings">设置</text>
+      </div>
+    </div>
+
+    <div class="nav-box" if="{{ state === 1 }}">
+      <image class="arrow" src="{{ arrowSrc }}"></image>
+      <text class="{{ distClass }}">{{ dist }}</text>
+      <text class="road">{{ road }}</text>
+      <text class="remain">{{ remain }}</text>
+      <text class="sync-hint" if="{{ stale }}">{{ stale ? '正在重新同步...' : '' }}</text>
+    </div>
+
+    <div class="idle-box" else>
+      <image class="idle-icon" src="/common/arrows/straight.png"></image>
+      <text class="idle-title">口袋骑行待机</text>
+      <text class="idle-tip">{{ connected ? '请在手机开启高德骑行导航' : '等待连接手机 pocket-ride-navi' }}</text>
+      <text class="keep-badge">{{ keepOn ? '常亮已开启（点屏切换）' : '已关闭常亮（点屏开启）' }}</text>
+    </div>
+  </div>
+</template>
+
+<script>
+import interconnect from '@system.interconnect'
+import vibrator from '@system.vibrator'
+import brightness from '@system.brightness'
+import battery from '@system.battery'
+import storage from '@system.storage'
+import router from '@system.router'
+
+const VALID_TURNS = [
+  'straight', 'left', 'right', 'slight_left', 'slight_right',
+  'uturn', 'roundabout', 'dest', 'reroute', 'unknown'
+]
+
+export default {
+  private: {
+    conn: null,
+    connected: false,
+    keepOn: true,
+    vibeEnabled: true,
+    autoDimEnabled: true,
+    state: 0,
+    turn: 'straight',
+    dist: '--',
+    distM: -1,
+    road: '',
+    remain: '',
+    batteryPct: '--',
+    clockStr: '--:--',
+    stale: false,
+    lastMsgAt: 0,
+    lastVibeKey: '',
+    timerId: null
+  },
+
+  computed: {
+    arrowSrc() {
+      const safeTurn = VALID_TURNS.indexOf(this.turn) >= 0 ? this.turn : 'unknown'
+      return `/common/arrows/${safeTurn}.png`
+    },
+    distClass() {
+      if (this.distM >= 0 && this.distM <= 30) return 'dist-urgent'
+      if (this.distM >= 0 && this.distM <= 100) return 'dist-warn'
+      return 'dist-normal'
+    }
+  },
+
+  onInit() {
+    this.loadSettings()
+    this.updateClockAndBattery()
+    this.initInterconnect()
+    this.timerId = setInterval(() => this.onTick(), 5000)
+  },
+
+  onShow() {
+    this.loadSettings()
+  },
+
+  onDestroy() {
+    if (this.timerId) clearInterval(this.timerId)
+    this.applyKeepScreenOn(false)
+  },
+
+  loadSettings() {
+    storage.get({
+      key: 'pocket_ride_cfg',
+      success: (raw) => {
+        if (!raw) {
+          this.applyKeepScreenOn(this.keepOn)
+          return
+        }
+        try {
+          const cfg = JSON.parse(raw)
+          if (typeof cfg.keepOn === 'boolean') this.keepOn = cfg.keepOn
+          if (typeof cfg.vibe === 'boolean') this.vibeEnabled = cfg.vibe
+          if (typeof cfg.autoDim === 'boolean') this.autoDimEnabled = cfg.autoDim
+        } catch (e) {}
+        this.applyKeepScreenOn(this.keepOn)
+      },
+      fail: () => {
+        this.applyKeepScreenOn(this.keepOn)
+      }
+    })
+  },
+
+  initInterconnect() {
+    this.conn = interconnect.instance()
+
+    this.conn.getReadyState({
+      success: (res) => {
+        this.connected = (res.status === 1)
+        if (this.connected) this.sendPing()
+      }
+    })
+
+    this.conn.onopen = () => {
+      this.connected = true
+      this.sendPing()
+    }
+    this.conn.onclose = () => { this.connected = false }
+    this.conn.onerror = () => { this.connected = false }
+
+    this.conn.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data)
+        if (msg.t === 'cfg') {
+          if (typeof msg.keepOn === 'boolean') this.keepOn = msg.keepOn
+          if (typeof msg.vibe === 'boolean') this.vibeEnabled = msg.vibe
+          if (typeof msg.autoDim === 'boolean') this.autoDimEnabled = msg.autoDim
+          storage.set({ key: 'pocket_ride_cfg', value: JSON.stringify({ keepOn: this.keepOn, vibe: this.vibeEnabled, autoDim: this.autoDimEnabled }) })
+          this.applyKeepScreenOn(this.keepOn)
+          return
+        }
+        if (msg.t !== 'nav') return
+
+        this.lastMsgAt = Date.now()
+        this.stale = false
+        this.state = msg.state || 0
+
+        if (this.state === 0) {
+          this.applyKeepScreenOn(false)
+          return
+        }
+
+        this.turn = msg.turn || 'unknown'
+        this.dist = msg.dist || '--'
+        this.distM = typeof msg.distM === 'number' ? msg.distM : -1
+        this.road = msg.road || ''
+        this.remain = msg.remain || ''
+
+        this.applyKeepScreenOn(this.keepOn)
+        this.applyAutoBrightness(this.distM)
+        this.checkVibrate(this.turn, this.distM, this.road)
+      } catch (e) {
+        console.log('parse error', e)
+      }
+    }
+  },
+
+  onTick() {
+    this.updateClockAndBattery()
+    if (this.state === 1 && this.lastMsgAt > 0) {
+      const elapsed = Date.now() - this.lastMsgAt
+      if (elapsed > 15000 && this.connected) this.sendPing()
+      this.stale = elapsed > 30000
+    }
+  },
+
+  updateClockAndBattery() {
+    const d = new Date()
+    const hh = String(d.getHours()).padStart(2, '0')
+    const mm = String(d.getMinutes()).padStart(2, '0')
+    this.clockStr = `${hh}:${mm}`
+    battery.getStatus({
+      success: (res) => {
+        this.batteryPct = Math.round((res.level || 0) * 100)
+      }
+    })
+  },
+
+  sendPing() {
+    if (!this.conn) return
+    this.conn.send({ data: { t: 'ping' } })
+  },
+
+  checkVibrate(turn, distM, road) {
+    if (!this.vibeEnabled) return
+    if (turn === 'reroute') {
+      const key = `reroute_${Math.floor(Date.now() / 8000)}`
+      if (key !== this.lastVibeKey) {
+        this.lastVibeKey = key
+        vibrator.start({ duration: 120, interval: 100, count: 3 })
+      }
+      return
+    }
+    if (turn === 'dest') {
+      const key = `dest_${road}`
+      if (key !== this.lastVibeKey) {
+        this.lastVibeKey = key
+        vibrator.start({ duration: 500, interval: 100, count: 1 })
+      }
+      return
+    }
+    if (distM < 0 || turn === 'straight') return
+
+    const stage = distM <= 30 ? 'near' : (distM <= 100 ? 'pre' : '')
+    if (!stage) return
+
+    const key = `${turn}_${road}_${stage}`
+    if (key === this.lastVibeKey) return
+    this.lastVibeKey = key
+
+    vibrator.start({
+      duration: stage === 'near' ? 280 : 150,
+      interval: 140,
+      count: stage === 'near' ? 2 : 1
+    })
+  },
+
+  applyAutoBrightness(distM) {
+    if (!this.autoDimEnabled || distM < 0) return
+    if (distM > 500) {
+      brightness.setValue({ value: 90 })
+    } else if (distM <= 150) {
+      brightness.setValue({ value: 230 })
+    }
+  },
+
+  toggleKeepOn() {
+    this.keepOn = !this.keepOn
+    this.applyKeepScreenOn(this.keepOn)
+  },
+
+  applyKeepScreenOn(enable) {
+    brightness.setKeepScreenOn({ keepScreenOn: enable })
+  },
+
+  openSettings(e) {
+    if (e && e.stopPropagation) e.stopPropagation()
+    router.push({ uri: 'pages/settings' })
+  }
+}
+</script>
+
+<style>
+.root {
+  width: 336px;
+  height: 480px;
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 14px;
+}
+.top-bar {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.status-group {
+  flex-direction: row;
+  align-items: center;
+}
+.dot-on {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background-color: #00E676;
+  margin-right: 8px;
+}
+.dot-off {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background-color: #FF5252;
+  margin-right: 8px;
+}
+.clock {
+  font-size: 22px;
+  color: #E2E8F0;
+  font-weight: bold;
+}
+.right-group {
+  flex-direction: row;
+  align-items: center;
+}
+.battery {
+  font-size: 20px;
+  color: #94A3B8;
+  margin-right: 10px;
+}
+.gear-btn {
+  font-size: 20px;
+  color: #00E676;
+  padding: 4px 10px;
+  background-color: #1E293B;
+  border-radius: 12px;
+}
+.nav-box {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+}
+.arrow {
+  width: 144px;
+  height: 144px;
+  margin-bottom: 8px;
+}
+.dist-normal {
+  font-size: 62px;
+  font-weight: bold;
+  color: #00E676;
+  margin-bottom: 8px;
+}
+.dist-warn {
+  font-size: 62px;
+  font-weight: bold;
+  color: #FFC400;
+  margin-bottom: 8px;
+}
+.dist-urgent {
+  font-size: 62px;
+  font-weight: bold;
+  color: #FF5252;
+  margin-bottom: 8px;
+}
+.road {
+  font-size: 30px;
+  color: #FFFFFF;
+  text-align: center;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.remain {
+  font-size: 22px;
+  color: #94A3B8;
+  margin-top: 18px;
+  text-align: center;
+}
+.sync-hint {
+  font-size: 18px;
+  color: #FFC400;
+  margin-top: 8px;
+}
+.idle-box {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 44px;
+}
+.idle-icon {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 18px;
+}
+.idle-title {
+  font-size: 34px;
+  color: #FFFFFF;
+  font-weight: bold;
+}
+.idle-tip {
+  font-size: 22px;
+  color: #94A3B8;
+  margin-top: 12px;
+  text-align: center;
+}
+.keep-badge {
+  font-size: 18px;
+  color: #00E676;
+  margin-top: 28px;
+}
+</style>

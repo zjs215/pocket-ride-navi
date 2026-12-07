@@ -1,0 +1,1 @@
+运行 scripts/extract_cert.sh 后会自动生成 private.pem 与 certificate.pem。

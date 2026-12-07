@@ -1,0 +1,164 @@
+<template>
+  <div class="root">
+    <div class="header">
+      <text class="back-btn" onclick="goBack">&lt; 返回</text>
+      <text class="title">骑行设置</text>
+    </div>
+
+    <div class="item" onclick="toggleKeepOn">
+      <text class="label">导航常亮</text>
+      <text class="{{ keepOn ? 'val-on' : 'val-off' }}">{{ keepOn ? '开' : '关' }}</text>
+    </div>
+
+    <div class="item" onclick="toggleVibe">
+      <text class="label">路口震动</text>
+      <text class="{{ vibe ? 'val-on' : 'val-off' }}">{{ vibe ? '开' : '关' }}</text>
+    </div>
+
+    <div class="item" onclick="toggleAutoDim">
+      <text class="label">远距省电降亮</text>
+      <text class="{{ autoDim ? 'val-on' : 'val-off' }}">{{ autoDim ? '开' : '关' }}</text>
+    </div>
+
+    <text class="diag-btn" onclick="runDiagnosis">{{ diagText }}</text>
+    <text class="sync-btn" onclick="requestSync">手动请求同步</text>
+  </div>
+</template>
+
+<script>
+import interconnect from '@system.interconnect'
+import storage from '@system.storage'
+import router from '@system.router'
+
+export default {
+  private: {
+    keepOn: true,
+    vibe: true,
+    autoDim: true,
+    diagText: '诊断手机连接'
+  },
+
+  onInit() {
+    storage.get({
+      key: 'pocket_ride_cfg',
+      success: (raw) => {
+        if (!raw) return
+        try {
+          const cfg = JSON.parse(raw)
+          if (typeof cfg.keepOn === 'boolean') this.keepOn = cfg.keepOn
+          if (typeof cfg.vibe === 'boolean') this.vibe = cfg.vibe
+          if (typeof cfg.autoDim === 'boolean') this.autoDim = cfg.autoDim
+        } catch (e) {}
+      }
+    })
+  },
+
+  save() {
+    storage.set({
+      key: 'pocket_ride_cfg',
+      value: JSON.stringify({ keepOn: this.keepOn, vibe: this.vibe, autoDim: this.autoDim })
+    })
+  },
+
+  toggleKeepOn() { this.keepOn = !this.keepOn; this.save() },
+  toggleVibe() { this.vibe = !this.vibe; this.save() },
+  toggleAutoDim() { this.autoDim = !this.autoDim; this.save() },
+
+  runDiagnosis() {
+    const conn = interconnect.instance()
+    this.diagText = '诊断中...'
+    conn.diagnosis({
+      timeout: 8000,
+      success: (res) => {
+        if (res.status === 0) this.diagText = '连接正常 (OK)'
+        else if (res.status === 1001) this.diagText = '手机未装伴侣App'
+        else if (res.status === 204) this.diagText = '连接超时'
+        else this.diagText = `异常(${res.status})`
+      },
+      fail: (data, code) => {
+        this.diagText = `失败(${code})`
+      }
+    })
+  },
+
+  requestSync() {
+    const conn = interconnect.instance()
+    conn.send({ data: { t: 'ping' } })
+    this.diagText = '已发送同步请求'
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+.root {
+  width: 336px;
+  height: 480px;
+  background-color: #000000;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 16px;
+}
+.header {
+  width: 100%;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.back-btn {
+  font-size: 22px;
+  color: #00E676;
+  margin-right: 16px;
+}
+.title {
+  font-size: 26px;
+  color: #FFFFFF;
+  font-weight: bold;
+}
+.item {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #111827;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+.label {
+  font-size: 24px;
+  color: #FFFFFF;
+}
+.val-on {
+  font-size: 24px;
+  color: #00E676;
+  font-weight: bold;
+}
+.val-off {
+  font-size: 24px;
+  color: #64748B;
+}
+.diag-btn {
+  width: 100%;
+  text-align: center;
+  margin-top: 10px;
+  padding: 14px 0;
+  background-color: #1E293B;
+  color: #00E676;
+  border-radius: 20px;
+  font-size: 22px;
+}
+.sync-btn {
+  width: 100%;
+  text-align: center;
+  margin-top: 12px;
+  padding: 14px 0;
+  background-color: #0F172A;
+  color: #E2E8F0;
+  border-radius: 20px;
+  font-size: 22px;
+}
+</style>

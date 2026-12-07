@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.log('pocket-ride-navi app created')
+  },
+  onDestroy() {
+    console.log('pocket-ride-navi app destroyed')
+  }
+}
+</script>

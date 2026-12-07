@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="口袋骑行 (Pocket Ride Navi)"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="状态初始化中..."
+            android:textSize="14sp"
+            android:layout_marginBottom="12dp" />
+
+        <TextView
+            android:id="@+id/tvPreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#121826"
+            android:textColor="#00E676"
+            android:padding="12dp"
+            android:text="实时解析预览：等待高德骑行导航..."
+            android:textSize="14sp"
+            android:layout_marginBottom="14dp" />
+
+        <Button
+            android:id="@+id/btnGrantPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="1. 开启通知使用权"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnBatteryWhitelist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2. 设置后台电池无限制"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnToggleService"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="3. 启动骑行保活同步服务"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnReconnectBand"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="4. 刷新手环连接与授权"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnRunSimulation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="5. 运行 5 步骑行模拟（桌面联调）"
+            android:layout_marginBottom="8dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <Button
+                android:id="@+id/btnCopyLogs"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="复制原始日志"
+                android:layout_marginEnd="6dp" />
+
+            <Button
+                android:id="@+id/btnClearLogs"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="清空日志"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="实时抓取日志（用于核对高德通知字段）："
+            android:textStyle="bold"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="6dp" />
+
+        <TextView
+            android:id="@+id/tvLogs"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="160dp"
+            android:background="#0F172A"
+            android:textColor="#CBD5E1"
+            android:fontFamily="monospace"
+            android:textSize="12sp"
+            android:padding="10dp"
+            android:text="暂无日志" />
+    </LinearLayout>
+</ScrollView>

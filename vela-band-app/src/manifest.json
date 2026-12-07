@@ -1,0 +1,30 @@
+{
+  "package": "com.pocket.ridenavi",
+  "name": "口袋骑行",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minPlatformVersion": 1000,
+  "icon": "/common/logo.png",
+  "features": [
+    { "name": "system.interconnect" },
+    { "name": "system.vibrator" },
+    { "name": "system.brightness" },
+    { "name": "system.battery" },
+    { "name": "system.storage" },
+    { "name": "system.router" }
+  ],
+  "config": {
+    "designWidth": 336
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index"
+      },
+      "pages/settings": {
+        "component": "index"
+      }
+    }
+  }
+}

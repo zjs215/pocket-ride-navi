@@ -1,0 +1,2 @@
+将小米 Vela 官方 Interconnect Demo 中的 xms-wearable-lib_1.4_release.aar（或最新版）放入此目录后重新编译，
+XiaomiWearableTransport 会自动检测并启用真机蓝牙互联，无需修改源码。
