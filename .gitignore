@@ -1,0 +1,25 @@
+# Signing keys & certificates (NEVER commit!)
+*.jks
+*.keystore
+*.p12
+*.pem
+vela-band-app/sign/debug/*.pem
+vela-band-app/sign/release/*.pem
+
+# Android / Gradle
+local.properties
+.gradle/
+**/build/
+.idea/
+*.iml
+captures/
+.cxx/
+
+# Xiaomi Vela / Node
+node_modules/
+dist/
+*.rpk
+
+# OS / Misc
+.DS_Store
+Thumbs.db
