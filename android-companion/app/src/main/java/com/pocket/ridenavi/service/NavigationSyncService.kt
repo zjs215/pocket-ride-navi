@@ -10,12 +10,14 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import com.pocket.ridenavi.telemetry.RideTelemetryTracker
 import com.pocket.ridenavi.ui.MainActivity
 import com.pocket.ridenavi.wearable.SyncStateStore
 import com.pocket.ridenavi.wearable.WearableBridge
+import java.util.Locale
 
 /**
- * 前台保活服务：防止骑行锁屏期间系统回收进程导致互联断连。
+ * 前台保活服务：防止骑行锁屏期间系统回收进程，同时驱动手机端骑行码表采集。
  */
 class NavigationSyncService : Service(), SyncStateStore.Listener {
 
@@ -24,6 +26,7 @@ class NavigationSyncService : Service(), SyncStateStore.Listener {
         createNotificationChannel()
         SyncStateStore.addListener(this)
         WearableBridge.connectAndAuthorize(this)
+        RideTelemetryTracker.start(this)
         startForeground(NOTIF_ID, buildNotification())
         isRunning = true
     }
@@ -38,6 +41,7 @@ class NavigationSyncService : Service(), SyncStateStore.Listener {
 
     override fun onDestroy() {
         isRunning = false
+        RideTelemetryTracker.stop()
         SyncStateStore.removeListener(this)
         super.onDestroy()
     }
@@ -61,14 +65,17 @@ class NavigationSyncService : Service(), SyncStateStore.Listener {
 
         val payload = SyncStateStore.lastPayload
         val content = if (payload != null && payload.state == 1) {
-            "${payload.dist} ${payload.turn.labelZh} · ${payload.road}"
+            val spdText = if (payload.speedMps >= 0.0) {
+                String.format(Locale.getDefault(), " · %.1f km/h", payload.speedMps * 3.6)
+            } else ""
+            "${payload.dist} ${payload.turn.labelZh}$spdText · ${payload.road}"
         } else {
             "手环状态：${SyncStateStore.connectedNodeName}（等待高德导航）"
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
-            .setContentTitle("口袋骑行 (Pocket Ride Navi)同步中")
+            .setContentTitle("口袋骑行同步中")
             .setContentText(content)
             .setOngoing(true)
             .setContentIntent(openIntent)

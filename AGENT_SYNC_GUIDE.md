@@ -15,13 +15,13 @@
 ## 2. 源文件来源
 
 从当前 Google 云盘 `pocket-ride-navi` 目录下载完整压缩包：
-- 文件名：`pocket-ride-navi-v1.0.0.zip`（内含 42 个完整项目文件，顶层目录名为 `pocket-ride-navi/`）
+- 文件名：`pocket-ride-navi-v1.1.0.zip`（内含 44 个完整项目文件（v1.1.0，含手机码表、动态变速推送与手环平滑外推），顶层目录名为 `pocket-ride-navi/`）
 
 ## 3. Agent 执行步骤
 
 ### 步骤 A：解压并核验安全项
 ```bash
-unzip pocket-ride-navi-v1.0.0.zip
+unzip pocket-ride-navi-v1.1.0.zip
 cd pocket-ride-navi
 ls -la
 # 确认 .gitignore、LICENSE、.github/workflows/android-ci.yml 均存在

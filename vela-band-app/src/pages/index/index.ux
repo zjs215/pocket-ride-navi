@@ -13,16 +13,21 @@
 
     <div class="nav-box" if="{{ state === 1 }}">
       <image class="arrow" src="{{ arrowSrc }}"></image>
-      <text class="{{ distClass }}">{{ dist }}</text>
+      <text class="{{ distClass }}">{{ displayDist }}</text>
       <text class="road">{{ road }}</text>
       <text class="remain">{{ remain }}</text>
-      <text class="sync-hint" if="{{ stale }}">{{ stale ? '正在重新同步...' : '' }}</text>
+
+      <div class="telemetry-bar" if="{{ hasTelemetry }}">
+        <text class="{{ paused ? 'spd-paused' : 'spd-val' }}">{{ paused ? '暂停' : displaySpeedKmh + ' km/h' }}</text>
+        <text class="meta-val">均{{ avgKmh }} · {{ tripKm }}km</text>
+      </div>
+      <text class="sync-hint" if="{{ stale }}">正在重新同步...</text>
     </div>
 
     <div class="idle-box" else>
       <image class="idle-icon" src="/common/arrows/straight.png"></image>
       <text class="idle-title">口袋骑行待机</text>
-      <text class="idle-tip">{{ connected ? '请在手机开启高德骑行导航' : '等待连接手机 pocket-ride-navi' }}</text>
+      <text class="idle-tip">{{ connected ? '请在手机开启高德骑行导航' : '等待连接手机 口袋骑行' }}</text>
       <text class="keep-badge">{{ keepOn ? '常亮已开启（点屏切换）' : '已关闭常亮（点屏开启）' }}</text>
     </div>
   </div>
@@ -40,6 +45,7 @@ const VALID_TURNS = [
   'straight', 'left', 'right', 'slight_left', 'slight_right',
   'uturn', 'roundabout', 'dest', 'reroute', 'unknown'
 ]
+const MAX_EXTRAPOLATE_MS = 5000 // 单次本地外推上限 5 秒，超时冻结
 
 export default {
   private: {
@@ -50,16 +56,24 @@ export default {
     autoDimEnabled: true,
     state: 0,
     turn: 'straight',
-    dist: '--',
-    distM: -1,
+    rawDistText: '--',
+    anchorDistM: -1,
+    displayDistM: -1,
     road: '',
     remain: '',
+    hasTelemetry: false,
+    speedMps: 0,
+    smoothSpeedKmh: 0,
+    avgKmh: '0.0',
+    tripKm: '0.00',
+    paused: false,
     batteryPct: '--',
     clockStr: '--:--',
     stale: false,
     lastMsgAt: 0,
     lastVibeKey: '',
-    timerId: null
+    fastTimerId: null,
+    slowTimerId: null
   },
 
   computed: {
@@ -67,9 +81,20 @@ export default {
       const safeTurn = VALID_TURNS.indexOf(this.turn) >= 0 ? this.turn : 'unknown'
       return `/common/arrows/${safeTurn}.png`
     },
+    displayDist() {
+      if (this.displayDistM < 0) return this.rawDistText
+      if (this.turn === 'dest' && this.displayDistM === 0) return '到达'
+      if (this.displayDistM >= 1000) {
+        return `${(this.displayDistM / 1000).toFixed(1)}公里`
+      }
+      return `${Math.round(this.displayDistM)}米`
+    },
+    displaySpeedKmh() {
+      return this.smoothSpeedKmh.toFixed(1)
+    },
     distClass() {
-      if (this.distM >= 0 && this.distM <= 30) return 'dist-urgent'
-      if (this.distM >= 0 && this.distM <= 100) return 'dist-warn'
+      if (this.displayDistM >= 0 && this.displayDistM <= 30) return 'dist-urgent'
+      if (this.displayDistM >= 0 && this.displayDistM <= 100) return 'dist-warn'
       return 'dist-normal'
     }
   },
@@ -78,7 +103,10 @@ export default {
     this.loadSettings()
     this.updateClockAndBattery()
     this.initInterconnect()
-    this.timerId = setInterval(() => this.onTick(), 5000)
+    // 500ms 高频定时器用于两次手机推送间隔内的平滑距离外推
+    this.fastTimerId = setInterval(() => this.onExtrapolateTick(), 500)
+    // 5s 低频定时器用于时钟、电量与断连检测
+    this.slowTimerId = setInterval(() => this.onSlowTick(), 5000)
   },
 
   onShow() {
@@ -86,7 +114,8 @@ export default {
   },
 
   onDestroy() {
-    if (this.timerId) clearInterval(this.timerId)
+    if (this.fastTimerId) clearInterval(this.fastTimerId)
+    if (this.slowTimerId) clearInterval(this.slowTimerId)
     this.applyKeepScreenOn(false)
   },
 
@@ -151,22 +180,58 @@ export default {
           return
         }
 
+        const prevTurn = this.turn
+        const prevRoad = this.road
         this.turn = msg.turn || 'unknown'
-        this.dist = msg.dist || '--'
-        this.distM = typeof msg.distM === 'number' ? msg.distM : -1
+        this.rawDistText = msg.dist || '--'
         this.road = msg.road || ''
         this.remain = msg.remain || ''
 
+        const incomingDistM = typeof msg.distM === 'number' ? msg.distM : -1
+        if (incomingDistM >= 0) {
+          const sameSegment = (prevTurn === this.turn && prevRoad === this.road)
+          // 防轻微回跳：同一路段新值仅比外推值大 1~5 米时保持平滑，不回跳
+          if (sameSegment && this.displayDistM >= 0 && incomingDistM > this.displayDistM && (incomingDistM - this.displayDistM) <= 5) {
+            this.anchorDistM = this.displayDistM
+          } else {
+            this.anchorDistM = incomingDistM
+            this.displayDistM = incomingDistM
+          }
+        } else {
+          this.anchorDistM = -1
+          this.displayDistM = -1
+        }
+
+        if (typeof msg.spd === 'number' && msg.spd >= 0) {
+          this.hasTelemetry = true
+          this.speedMps = msg.spd
+          this.paused = !!msg.paused
+          const rawKmh = this.paused ? 0 : msg.spd * 3.6
+          this.smoothSpeedKmh = this.smoothSpeedKmh > 0 ? (0.7 * rawKmh + 0.3 * this.smoothSpeedKmh) : rawKmh
+          this.avgKmh = typeof msg.avg === 'number' ? msg.avg.toFixed(1) : this.avgKmh
+          this.tripKm = typeof msg.trip === 'number' ? msg.trip.toFixed(2) : this.tripKm
+        }
+
         this.applyKeepScreenOn(this.keepOn)
-        this.applyAutoBrightness(this.distM)
-        this.checkVibrate(this.turn, this.distM, this.road)
+        this.applyAutoBrightness(this.displayDistM)
+        // 震动仅由手机真实同步帧触发，避免外推误震
+        this.checkVibrate(this.turn, incomingDistM, this.road)
       } catch (e) {
         console.log('parse error', e)
       }
     }
   },
 
-  onTick() {
+  onExtrapolateTick() {
+    if (this.state !== 1 || this.paused || this.anchorDistM <= 0 || this.speedMps <= 0.5) return
+    const dtMs = Date.now() - this.lastMsgAt
+    if (dtMs <= 0 || dtMs > MAX_EXTRAPOLATE_MS) return
+    // 最多外推至 5 米处，等待手机真实帧确认进入路口
+    const est = this.anchorDistM - this.speedMps * (dtMs / 1000)
+    this.displayDistM = Math.max(5, Math.round(est))
+  },
+
+  onSlowTick() {
     this.updateClockAndBattery()
     if (this.state === 1 && this.lastMsgAt > 0) {
       const elapsed = Date.now() - this.lastMsgAt
@@ -228,8 +293,8 @@ export default {
 
   applyAutoBrightness(distM) {
     if (!this.autoDimEnabled || distM < 0) return
-    if (distM > 500) {
-      brightness.setValue({ value: 90 })
+    if (this.paused || distM > 500) {
+      brightness.setValue({ value: 85 })
     } else if (distM <= 150) {
       brightness.setValue({ value: 230 })
     }
@@ -258,14 +323,14 @@ export default {
   background-color: #000000;
   flex-direction: column;
   align-items: center;
-  padding: 16px 14px;
+  padding: 14px 14px;
 }
 .top-bar {
   width: 100%;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 .status-group {
   flex-direction: row;
@@ -310,48 +375,72 @@ export default {
   width: 100%;
   flex-direction: column;
   align-items: center;
-  margin-top: 6px;
+  margin-top: 2px;
 }
 .arrow {
-  width: 144px;
-  height: 144px;
-  margin-bottom: 8px;
+  width: 132px;
+  height: 132px;
+  margin-bottom: 4px;
 }
 .dist-normal {
-  font-size: 62px;
+  font-size: 58px;
   font-weight: bold;
   color: #00E676;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .dist-warn {
-  font-size: 62px;
+  font-size: 58px;
   font-weight: bold;
   color: #FFC400;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .dist-urgent {
-  font-size: 62px;
+  font-size: 58px;
   font-weight: bold;
   color: #FF5252;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .road {
-  font-size: 30px;
+  font-size: 28px;
   color: #FFFFFF;
   text-align: center;
   lines: 2;
   text-overflow: ellipsis;
 }
 .remain {
-  font-size: 22px;
+  font-size: 20px;
   color: #94A3B8;
-  margin-top: 18px;
+  margin-top: 10px;
   text-align: center;
+}
+.telemetry-bar {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding: 8px 12px;
+  background-color: #111827;
+  border-radius: 14px;
+}
+.spd-val {
+  font-size: 22px;
+  font-weight: bold;
+  color: #38BDF8;
+}
+.spd-paused {
+  font-size: 22px;
+  font-weight: bold;
+  color: #FFC400;
+}
+.meta-val {
+  font-size: 20px;
+  color: #CBD5E1;
 }
 .sync-hint {
   font-size: 18px;
   color: #FFC400;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .idle-box {
   width: 100%;

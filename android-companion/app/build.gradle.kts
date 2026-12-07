@@ -8,11 +8,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.pocket.ridenavi" // 必须与 vela-band-app/src/manifest.json 的 package 保持一致
+        applicationId = "com.pocket.ridenavi" // 必须与 vela-band-app/src/manifest.json 的 package 一致
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

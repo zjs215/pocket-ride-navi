@@ -44,31 +44,54 @@
             android:layout_marginBottom="8dp" />
 
         <Button
+            android:id="@+id/btnGrantLocation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="2. 授予定位权限（启用手机码表与平滑距离外推）"
+            android:layout_marginBottom="8dp" />
+
+        <Button
             android:id="@+id/btnBatteryWhitelist"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="2. 设置后台电池无限制"
+            android:text="3. 设置后台电池无限制"
             android:layout_marginBottom="8dp" />
 
         <Button
             android:id="@+id/btnToggleService"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="3. 启动骑行保活同步服务"
+            android:text="4. 启动骑行保活同步服务"
             android:layout_marginBottom="8dp" />
 
-        <Button
-            android:id="@+id/btnReconnectBand"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="4. 刷新手环连接与授权"
-            android:layout_marginBottom="8dp" />
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+
+            <Button
+                android:id="@+id/btnReconnectBand"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="刷新手环连接"
+                android:layout_marginEnd="6dp" />
+
+            <Button
+                android:id="@+id/btnResetTrip"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="重置码表里程"
+                android:layout_marginStart="6dp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnRunSimulation"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="5. 运行 5 步骑行模拟（桌面联调）"
+            android:text="5. 运行 5 步骑行模拟（含时速与距离外推测试）"
             android:layout_marginBottom="8dp" />
 
         <LinearLayout

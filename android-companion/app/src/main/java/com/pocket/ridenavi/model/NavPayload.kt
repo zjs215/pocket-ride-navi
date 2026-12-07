@@ -1,6 +1,7 @@
 package com.pocket.ridenavi.model
 
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 enum class TurnType(val code: String, val labelZh: String) {
     STRAIGHT("straight", "直行"),
@@ -15,6 +16,13 @@ enum class TurnType(val code: String, val labelZh: String) {
     UNKNOWN("unknown", "继续前行")
 }
 
+data class TelemetrySnapshot(
+    val speedMps: Double = -1.0,
+    val avgKmh: Double = 0.0,
+    val tripKm: Double = 0.0,
+    val paused: Boolean = false
+)
+
 data class NavPayload(
     val state: Int = 1,
     val turn: TurnType = TurnType.UNKNOWN,
@@ -22,8 +30,19 @@ data class NavPayload(
     val distM: Int = -1,
     val road: String = "",
     val remain: String = "",
+    val speedMps: Double = -1.0,
+    val avgKmh: Double = 0.0,
+    val tripKm: Double = 0.0,
+    val paused: Boolean = false,
     val ts: Long = System.currentTimeMillis() / 1000L
 ) {
+    fun withTelemetry(t: TelemetrySnapshot): NavPayload = copy(
+        speedMps = t.speedMps,
+        avgKmh = t.avgKmh,
+        tripKm = t.tripKm,
+        paused = t.paused
+    )
+
     fun toJsonString(): String {
         return JSONObject().apply {
             put("t", "nav")
@@ -34,12 +53,18 @@ data class NavPayload(
                 put("distM", distM)
                 put("road", road)
                 put("remain", remain)
+                if (speedMps >= 0.0) {
+                    put("spd", (speedMps * 100.0).roundToInt() / 100.0)
+                    put("avg", (avgKmh * 10.0).roundToInt() / 10.0)
+                    put("trip", (tripKm * 100.0).roundToInt() / 100.0)
+                    put("paused", paused)
+                }
             }
             put("ts", ts)
         }.toString()
     }
 
-    fun contentSignature(): String = "$state|${turn.code}|$dist|$road|$remain"
+    fun contentSignature(): String = "$state|${turn.code}|$dist|$road|$remain|$paused"
 
     companion object {
         fun stopped(): NavPayload = NavPayload(state = 0)

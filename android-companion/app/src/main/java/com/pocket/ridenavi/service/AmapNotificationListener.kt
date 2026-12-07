@@ -10,13 +10,16 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import com.pocket.ridenavi.model.NavPayload
+import com.pocket.ridenavi.model.TurnType
 import com.pocket.ridenavi.parser.AmapNotificationParser
+import com.pocket.ridenavi.telemetry.RideTelemetryTracker
 import com.pocket.ridenavi.wearable.SyncStateStore
 import com.pocket.ridenavi.wearable.WearableBridge
 
 class AmapNotificationListener : NotificationListenerService() {
 
     private var lastSignature: String = ""
+    private var lastTurn: TurnType = TurnType.UNKNOWN
     private var lastSentAtMs: Long = 0L
 
     override fun onListenerConnected() {
@@ -49,14 +52,27 @@ class AmapNotificationListener : NotificationListenerService() {
         Log.d(TAG, "Raw Amap texts: $distinctTexts")
         SyncStateStore.appendLog("高德原始: ${distinctTexts.joinToString(" | ")}")
 
-        val payload = AmapNotificationParser.parse(distinctTexts) ?: return
+        val parsed = AmapNotificationParser.parse(distinctTexts) ?: return
+        val payload = parsed.withTelemetry(RideTelemetryTracker.getSnapshot())
         val now = System.currentTimeMillis()
+        val elapsed = now - lastSentAtMs
         val sig = payload.contentSignature()
+        val turnChanged = payload.turn != lastTurn
 
-        if (sig == lastSignature && now - lastSentAtMs < HEARTBEAT_RESEND_MS) return
-        if (now - lastSentAtMs < MIN_PUSH_INTERVAL_MS) return
+        // 动态变速推送策略（近密远疏 + 静止降频）
+        val minIntervalMs = when {
+            turnChanged -> 400L
+            payload.paused -> PAUSED_HEARTBEAT_MS
+            payload.distM in 0..150 -> NEAR_TURN_INTERVAL_MS
+            payload.distM > 300 -> LONG_STRAIGHT_INTERVAL_MS
+            else -> DEFAULT_INTERVAL_MS
+        }
+
+        if (!turnChanged && sig == lastSignature && elapsed < HEARTBEAT_RESEND_MS) return
+        if (elapsed < minIntervalMs) return
 
         lastSignature = sig
+        lastTurn = payload.turn
         lastSentAtMs = now
         WearableBridge.sendPayload(applicationContext, payload)
     }
@@ -64,6 +80,7 @@ class AmapNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.packageName != AMAP_PKG) return
         lastSignature = ""
+        lastTurn = TurnType.UNKNOWN
         SyncStateStore.appendLog("高德导航通知已关闭，推送结束指令")
         WearableBridge.sendPayload(applicationContext, NavPayload.stopped())
     }
@@ -93,7 +110,10 @@ class AmapNotificationListener : NotificationListenerService() {
     companion object {
         private const val TAG = "PocketRideListener"
         private const val AMAP_PKG = "com.autonavi.minimap"
-        private const val MIN_PUSH_INTERVAL_MS = 800L
+        private const val NEAR_TURN_INTERVAL_MS = 1000L
+        private const val DEFAULT_INTERVAL_MS = 1500L
+        private const val LONG_STRAIGHT_INTERVAL_MS = 2500L
         private const val HEARTBEAT_RESEND_MS = 5000L
+        private const val PAUSED_HEARTBEAT_MS = 10000L
     }
 }
