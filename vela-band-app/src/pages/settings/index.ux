@@ -1,27 +1,44 @@
 <template>
   <div class="root">
     <div class="header">
-      <text class="back-btn" onclick="goBack">&lt; 返回</text>
+      <div class="back-btn" onclick="goBack">
+        <text class="back-label">返回</text>
+      </div>
       <text class="title">骑行设置</text>
     </div>
 
-    <div class="item" onclick="toggleKeepOn">
-      <text class="label">导航常亮</text>
-      <text class="{{ keepOn ? 'val-on' : 'val-off' }}">{{ keepOn ? '开' : '关' }}</text>
+    <div class="preferences">
+      <div class="item" onclick="toggleKeepOn">
+        <text class="label">导航常亮</text>
+        <div class="{{ keepOn ? 'switch-on' : 'switch-off' }}">
+          <text class="{{ keepOn ? 'val-on' : 'val-off' }}">{{ keepOn ? '开' : '关' }}</text>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="item" onclick="toggleVibe">
+        <text class="label">路口震动</text>
+        <div class="{{ vibe ? 'switch-on' : 'switch-off' }}">
+          <text class="{{ vibe ? 'val-on' : 'val-off' }}">{{ vibe ? '开' : '关' }}</text>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="item" onclick="toggleAutoDim">
+        <text class="label">远距省电降亮</text>
+        <div class="{{ autoDim ? 'switch-on' : 'switch-off' }}">
+          <text class="{{ autoDim ? 'val-on' : 'val-off' }}">{{ autoDim ? '开' : '关' }}</text>
+        </div>
+      </div>
     </div>
 
-    <div class="item" onclick="toggleVibe">
-      <text class="label">路口震动</text>
-      <text class="{{ vibe ? 'val-on' : 'val-off' }}">{{ vibe ? '开' : '关' }}</text>
+    <div class="actions">
+      <div class="diag-btn" onclick="runDiagnosis">
+        <text class="diag-label">诊断连接</text>
+      </div>
+      <div class="sync-btn" onclick="requestSync">
+        <text class="sync-label">请求同步</text>
+      </div>
     </div>
-
-    <div class="item" onclick="toggleAutoDim">
-      <text class="label">远距省电降亮</text>
-      <text class="{{ autoDim ? 'val-on' : 'val-off' }}">{{ autoDim ? '开' : '关' }}</text>
-    </div>
-
-    <text class="diag-btn" onclick="runDiagnosis">{{ diagText }}</text>
-    <text class="sync-btn" onclick="requestSync">手动请求同步</text>
+    <text class="feedback" if="{{ diagText }}">{{ diagText }}</text>
   </div>
 </template>
 
@@ -35,7 +52,7 @@ export default {
     keepOn: true,
     vibe: true,
     autoDim: true,
-    diagText: '诊断手机连接'
+    diagText: ''
   },
 
   onInit() {
@@ -64,14 +81,21 @@ export default {
   toggleVibe() { this.vibe = !this.vibe; this.save() },
   toggleAutoDim() { this.autoDim = !this.autoDim; this.save() },
 
+  getConnection() {
+    if (interconnect && typeof interconnect.instance === 'function') return interconnect.instance()
+    this.diagText = '当前环境无法连接手机'
+    return null
+  },
+
   runDiagnosis() {
-    const conn = interconnect.instance()
-    this.diagText = '诊断中...'
+    const conn = this.getConnection()
+    if (!conn) return
+    this.diagText = '正在诊断…'
     conn.diagnosis({
       timeout: 8000,
       success: (res) => {
-        if (res.status === 0) this.diagText = '连接正常 (OK)'
-        else if (res.status === 1001) this.diagText = '手机未装伴侣App'
+        if (res.status === 0) this.diagText = '手机连接正常'
+        else if (res.status === 1001) this.diagText = '手机未安装口袋骑行'
         else if (res.status === 204) this.diagText = '连接超时'
         else this.diagText = `异常(${res.status})`
       },
@@ -82,9 +106,14 @@ export default {
   },
 
   requestSync() {
-    const conn = interconnect.instance()
-    conn.send({ data: { t: 'ping' } })
-    this.diagText = '已发送同步请求'
+    const conn = this.getConnection()
+    if (!conn) return
+    this.diagText = '正在请求同步…'
+    conn.send({
+      data: { t: 'ping' },
+      success: () => { this.diagText = '已发送同步请求' },
+      fail: () => { this.diagText = '同步请求失败，请检查连接' }
+    })
   },
 
   goBack() {
@@ -97,68 +126,104 @@ export default {
 .root {
   width: 336px;
   height: 480px;
-  background-color: #000000;
   flex-direction: column;
-  align-items: center;
-  padding: 18px 16px;
+  padding: 14px 18px 16px;
+  background-color: #000000;
 }
 .header {
   width: 100%;
-  flex-direction: row;
+  height: 44px;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 .back-btn {
-  font-size: 22px;
-  color: #00E676;
-  margin-right: 16px;
+  width: 70px;
+  height: 44px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 14px;
+  border-radius: 14px;
+  background-color: #171E17;
+}
+.back-label, .diag-label, .sync-label {
+  color: #D7FA52;
+  font-size: 20px;
+  font-weight: bold;
 }
 .title {
-  font-size: 26px;
-  color: #FFFFFF;
+  color: #F5F7F1;
+  font-size: 27px;
   font-weight: bold;
+}
+.preferences {
+  width: 100%;
+  padding: 0px 14px;
+  flex-direction: column;
+  border-radius: 20px;
+  background-color: #171E17;
 }
 .item {
   width: 100%;
-  flex-direction: row;
+  height: 65px;
   justify-content: space-between;
   align-items: center;
-  background-color: #111827;
-  border-radius: 16px;
-  padding: 16px 18px;
-  margin-bottom: 12px;
 }
 .label {
-  font-size: 24px;
-  color: #FFFFFF;
+  color: #F5F7F1;
+  font-size: 23px;
 }
-.val-on {
-  font-size: 24px;
-  color: #00E676;
+.divider {
+  width: 100%;
+  height: 1px;
+  background-color: #303A31;
+}
+.switch-on, .switch-off {
+  width: 56px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background-color: #30391F;
+}
+.switch-off {
+  background-color: #242B25;
+}
+.val-on, .val-off {
+  color: #D7FA52;
+  font-size: 20px;
   font-weight: bold;
 }
 .val-off {
-  font-size: 24px;
-  color: #64748B;
+  color: #B5BFB1;
 }
-.diag-btn {
+.actions {
   width: 100%;
-  text-align: center;
-  margin-top: 10px;
-  padding: 14px 0;
-  background-color: #1E293B;
-  color: #00E676;
-  border-radius: 20px;
-  font-size: 22px;
+  margin-top: 20px;
+}
+.diag-btn, .sync-btn {
+  flex-grow: 1;
+  height: 50px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 14px;
+  border-width: 1px;
+  border-color: #344332;
+  background-color: #171E17;
 }
 .sync-btn {
+  margin-left: 10px;
+  border-color: #D7FA52;
+  background-color: #D7FA52;
+}
+.sync-label {
+  color: #1B240D;
+}
+.feedback {
   width: 100%;
+  color: #B5BFB1;
+  font-size: 19px;
   text-align: center;
+  lines: 2;
   margin-top: 12px;
-  padding: 14px 0;
-  background-color: #0F172A;
-  color: #E2E8F0;
-  border-radius: 20px;
-  font-size: 22px;
 }
 </style>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PocketRide" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/ride_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="colorPrimary">@color/ride_accent</item>
+        <item name="colorOnPrimary">@color/ride_on_accent</item>
+        <item name="colorSurface">@color/ride_surface</item>
+        <item name="colorOnSurface">@color/ride_text</item>
+        <item name="colorOnSurfaceVariant">@color/ride_muted</item>
+        <item name="colorOutline">@color/ride_panel_outline</item>
+    </style>
+
+    <style name="RideSectionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/ride_text</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+
+    <style name="RideMeterCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:paddingHorizontal">4dp</item>
+    </style>
+
+    <style name="RideMeterValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fontFamily">sans-serif-condensed</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/ride_text</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:text">@string/ride_metric_unavailable</item>
+    </style>
+
+    <style name="RideMeterLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">@color/ride_muted</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="RideMeterDivider">
+        <item name="android:layout_width">1dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:background">@color/ride_panel_outline</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="RidePermissionRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingHorizontal">14dp</item>
+        <item name="android:paddingVertical">6dp</item>
+    </style>
+
+    <style name="RidePermissionLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">@color/ride_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="RidePermissionState">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:textColor">@color/ride_muted</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="RidePermissionDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginHorizontal">14dp</item>
+        <item name="android:background">@color/ride_panel_outline</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+
+    <style name="RidePrimaryButton" parent="Widget.Material3.Button">
+        <item name="android:minHeight">50dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+
+    <style name="RideSecondaryButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">1dp</item>
+        <item name="android:insetBottom">1dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="strokeColor">@color/ride_panel_outline</item>
+    </style>
+</resources>

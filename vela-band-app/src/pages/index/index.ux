@@ -1,34 +1,55 @@
 <template>
-  <div class="root" onclick="toggleKeepOn">
+  <div class="root">
     <div class="top-bar">
       <div class="status-group">
         <div class="{{ connected ? 'dot-on' : 'dot-off' }}"></div>
         <text class="clock">{{ clockStr }}</text>
       </div>
       <div class="right-group">
-        <text class="battery">{{ batteryPct }}%</text>
-        <text class="gear-btn" onclick="openSettings">设置</text>
+        <text class="battery" if="{{ batteryPct !== '--' }}">{{ batteryPct }}%</text>
+        <div class="settings-btn" onclick="openSettings">
+          <text class="settings-label">设置</text>
+        </div>
       </div>
     </div>
 
     <div class="nav-box" if="{{ state === 1 }}">
-      <image class="arrow" src="{{ arrowSrc }}"></image>
-      <text class="{{ distClass }}">{{ displayDist }}</text>
-      <text class="road">{{ road }}</text>
-      <text class="remain">{{ remain }}</text>
+      <div class="maneuver">
+        <div class="arrow-frame">
+          <image class="arrow" src="{{ arrowSrc }}"></image>
+        </div>
+        <div class="distance-group">
+          <text class="{{ distanceClass }}">{{ distanceValue }}</text>
+          <text class="distance-unit" if="{{ distanceUnit }}">{{ distanceUnit }}</text>
+        </div>
+      </div>
+
+      <div class="route">
+        <text class="road">{{ road || turnLabel }}</text>
+        <text class="remain" if="{{ remain }}">{{ remain }}</text>
+      </div>
 
       <div class="telemetry-bar" if="{{ hasTelemetry }}">
-        <text class="{{ paused ? 'spd-paused' : 'spd-val' }}">{{ paused ? '暂停' : displaySpeedKmh + ' km/h' }}</text>
-        <text class="meta-val">均{{ avgKmh }} · {{ tripKm }}km</text>
+        <div class="speed">
+          <text class="{{ paused ? 'speed-paused' : 'speed-value' }}">{{ paused ? '暂停' : displaySpeedKmh }}</text>
+          <text class="speed-unit" if="{{ !paused }}">km/h</text>
+        </div>
+        <div class="stats-divider"></div>
+        <div class="ride-stats">
+          <text class="stats-line">均速 {{ avgKmh }} km/h</text>
+          <text class="stats-line">里程 {{ tripKm }} km</text>
+        </div>
       </div>
-      <text class="sync-hint" if="{{ stale }}">正在重新同步...</text>
+      <text class="sync-hint" if="{{ !connected || stale }}">{{ connected ? '正在重新同步…' : '手机连接已断开' }}</text>
     </div>
 
     <div class="idle-box" else>
-      <image class="idle-icon" src="/common/arrows/straight.png"></image>
-      <text class="idle-title">口袋骑行待机</text>
-      <text class="idle-tip">{{ connected ? '请在手机开启高德骑行导航' : '等待连接手机 口袋骑行' }}</text>
-      <text class="keep-badge">{{ keepOn ? '常亮已开启（点屏切换）' : '已关闭常亮（点屏开启）' }}</text>
+      <image class="idle-icon" src="/common/ride-icon.png"></image>
+      <text class="idle-title">{{ connected ? '等待骑行导航' : '等待连接手机' }}</text>
+      <text class="idle-tip">{{ connected ? '在高德地图开始骑行导航' : '打开手机端口袋骑行' }}</text>
+      <div class="keep-btn" onclick="toggleKeepOn">
+        <text class="{{ keepOn ? 'keep-on' : 'keep-off' }}">{{ keepOn ? '常亮 · 开' : '常亮 · 关' }}</text>
+      </div>
     </div>
   </div>
 </template>
@@ -41,10 +62,18 @@ import battery from '@system.battery'
 import storage from '@system.storage'
 import router from '@system.router'
 
-const VALID_TURNS = [
-  'straight', 'left', 'right', 'slight_left', 'slight_right',
-  'uturn', 'roundabout', 'dest', 'reroute', 'unknown'
-]
+const TURN_LABELS = {
+  straight: '直行',
+  left: '左转',
+  right: '右转',
+  slight_left: '左前方',
+  slight_right: '右前方',
+  uturn: '掉头',
+  roundabout: '进入环岛',
+  dest: '到达目的地',
+  reroute: '重新规划路线',
+  unknown: '继续前行'
+}
 const MAX_EXTRAPOLATE_MS = 5000 // 单次本地外推上限 5 秒，超时冻结
 
 export default {
@@ -77,25 +106,36 @@ export default {
   },
 
   computed: {
-    arrowSrc() {
-      const safeTurn = VALID_TURNS.indexOf(this.turn) >= 0 ? this.turn : 'unknown'
-      return `/common/arrows/${safeTurn}.png`
+    safeTurn() {
+      return Object.prototype.hasOwnProperty.call(TURN_LABELS, this.turn) ? this.turn : 'unknown'
     },
-    displayDist() {
+    turnLabel() {
+      return TURN_LABELS[this.safeTurn]
+    },
+    arrowSrc() {
+      return `/common/arrows/${this.safeTurn}.png`
+    },
+    distanceValue() {
       if (this.displayDistM < 0) return this.rawDistText
       if (this.turn === 'dest' && this.displayDistM === 0) return '到达'
       if (this.displayDistM >= 1000) {
-        return `${(this.displayDistM / 1000).toFixed(1)}公里`
+        return (this.displayDistM / 1000).toFixed(1)
       }
-      return `${Math.round(this.displayDistM)}米`
+      return String(Math.round(this.displayDistM))
+    },
+    distanceUnit() {
+      if (this.displayDistM < 0 || (this.turn === 'dest' && this.displayDistM === 0)) return ''
+      return this.displayDistM >= 1000 ? '公里' : '米'
     },
     displaySpeedKmh() {
       return this.smoothSpeedKmh.toFixed(1)
     },
-    distClass() {
-      if (this.displayDistM >= 0 && this.displayDistM <= 30) return 'dist-urgent'
-      if (this.displayDistM >= 0 && this.displayDistM <= 100) return 'dist-warn'
-      return 'dist-normal'
+    distanceClass() {
+      const size = this.distanceValue.length > 3 ? 'distance distance-wide' : 'distance'
+      if (this.turn === 'dest') return size + ' dist-normal'
+      if (this.displayDistM >= 0 && this.displayDistM <= 30) return size + ' dist-urgent'
+      if (this.displayDistM >= 0 && this.displayDistM <= 100) return size + ' dist-warn'
+      return size + ' dist-normal'
     }
   },
 
@@ -142,6 +182,7 @@ export default {
   },
 
   initInterconnect() {
+    if (!interconnect || typeof interconnect.instance !== 'function') return
     this.conn = interconnect.instance()
 
     this.conn.getReadyState({
@@ -165,7 +206,7 @@ export default {
           if (typeof msg.keepOn === 'boolean') this.keepOn = msg.keepOn
           if (typeof msg.vibe === 'boolean') this.vibeEnabled = msg.vibe
           if (typeof msg.autoDim === 'boolean') this.autoDimEnabled = msg.autoDim
-          storage.set({ key: 'pocket_ride_cfg', value: JSON.stringify({ keepOn: this.keepOn, vibe: this.vibeEnabled, autoDim: this.autoDimEnabled }) })
+          this.saveSettings()
           this.applyKeepScreenOn(this.keepOn)
           return
         }
@@ -245,6 +286,7 @@ export default {
     const hh = String(d.getHours()).padStart(2, '0')
     const mm = String(d.getMinutes()).padStart(2, '0')
     this.clockStr = `${hh}:${mm}`
+    if (!battery || typeof battery.getStatus !== 'function') return
     battery.getStatus({
       success: (res) => {
         this.batteryPct = Math.round((res.level || 0) * 100)
@@ -258,7 +300,7 @@ export default {
   },
 
   checkVibrate(turn, distM, road) {
-    if (!this.vibeEnabled) return
+    if (!this.vibeEnabled || !vibrator || typeof vibrator.start !== 'function') return
     if (turn === 'reroute') {
       const key = `reroute_${Math.floor(Date.now() / 8000)}`
       if (key !== this.lastVibeKey) {
@@ -292,7 +334,7 @@ export default {
   },
 
   applyAutoBrightness(distM) {
-    if (!this.autoDimEnabled || distM < 0) return
+    if (!this.autoDimEnabled || distM < 0 || !brightness || typeof brightness.setValue !== 'function') return
     if (this.paused || distM > 500) {
       brightness.setValue({ value: 85 })
     } else if (distM <= 150) {
@@ -302,15 +344,24 @@ export default {
 
   toggleKeepOn() {
     this.keepOn = !this.keepOn
+    this.saveSettings()
     this.applyKeepScreenOn(this.keepOn)
   },
 
-  applyKeepScreenOn(enable) {
-    brightness.setKeepScreenOn({ keepScreenOn: enable })
+  saveSettings() {
+    storage.set({
+      key: 'pocket_ride_cfg',
+      value: JSON.stringify({ keepOn: this.keepOn, vibe: this.vibeEnabled, autoDim: this.autoDimEnabled })
+    })
   },
 
-  openSettings(e) {
-    if (e && e.stopPropagation) e.stopPropagation()
+  applyKeepScreenOn(enable) {
+    if (brightness && typeof brightness.setKeepScreenOn === 'function') {
+      brightness.setKeepScreenOn({ keepScreenOn: enable })
+    }
+  },
+
+  openSettings() {
     router.push({ uri: 'pages/settings' })
   }
 }
@@ -320,153 +371,218 @@ export default {
 .root {
   width: 336px;
   height: 480px;
-  background-color: #000000;
   flex-direction: column;
-  align-items: center;
-  padding: 14px 14px;
+  padding: 14px 18px 16px;
+  background-color: #000000;
 }
 .top-bar {
   width: 100%;
-  flex-direction: row;
+  height: 44px;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
 }
-.status-group {
-  flex-direction: row;
+.status-group, .right-group {
   align-items: center;
+}
+.dot-on, .dot-off {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  margin-right: 8px;
+  background-color: #FF8375;
 }
 .dot-on {
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
-  background-color: #00E676;
-  margin-right: 8px;
-}
-.dot-off {
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
-  background-color: #FF5252;
-  margin-right: 8px;
+  background-color: #D7FA52;
 }
 .clock {
-  font-size: 22px;
-  color: #E2E8F0;
+  color: #F5F7F1;
+  font-size: 23px;
   font-weight: bold;
 }
-.right-group {
-  flex-direction: row;
-  align-items: center;
-}
 .battery {
-  font-size: 20px;
-  color: #94A3B8;
-  margin-right: 10px;
+  color: #B5BFB1;
+  font-size: 18px;
+  margin-right: 12px;
 }
-.gear-btn {
+.settings-btn, .keep-btn {
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 14px;
+  background-color: #171E17;
+}
+.settings-btn {
+  width: 70px;
+}
+.settings-label, .keep-on, .keep-off {
+  color: #D7FA52;
   font-size: 20px;
-  color: #00E676;
-  padding: 4px 10px;
-  background-color: #1E293B;
-  border-radius: 12px;
+  font-weight: bold;
 }
 .nav-box {
   width: 100%;
   flex-direction: column;
+  margin-top: 21px;
+}
+.maneuver {
+  width: 100%;
+  height: 148px;
   align-items: center;
-  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 22px;
+  border-width: 1px;
+  border-color: #2A3828;
+  background-color: #141D14;
+}
+.arrow-frame {
+  width: 108px;
+  height: 108px;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
 }
 .arrow {
-  width: 132px;
-  height: 132px;
-  margin-bottom: 4px;
+  width: 106px;
+  height: 106px;
+}
+.distance-group {
+  width: 148px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.distance {
+  width: 100%;
+  text-align: center;
+  font-size: 68px;
+  font-weight: bold;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.distance-wide {
+  font-size: 50px;
 }
 .dist-normal {
-  font-size: 58px;
-  font-weight: bold;
-  color: #00E676;
-  margin-bottom: 6px;
+  color: #D7FA52;
 }
 .dist-warn {
-  font-size: 58px;
-  font-weight: bold;
-  color: #FFC400;
-  margin-bottom: 6px;
+  color: #FFD071;
 }
 .dist-urgent {
-  font-size: 58px;
-  font-weight: bold;
-  color: #FF5252;
-  margin-bottom: 6px;
+  color: #FF8375;
+}
+.distance-unit {
+  width: 100%;
+  text-align: center;
+  color: #C5D0BF;
+  font-size: 21px;
+}
+.route {
+  width: 100%;
+  padding: 0px 4px;
+  flex-direction: column;
+  margin-top: 15px;
 }
 .road {
-  font-size: 28px;
-  color: #FFFFFF;
-  text-align: center;
+  width: 100%;
+  color: #F5F7F1;
+  font-size: 30px;
+  font-weight: bold;
   lines: 2;
   text-overflow: ellipsis;
 }
 .remain {
+  width: 100%;
+  color: #B5BFB1;
   font-size: 20px;
-  color: #94A3B8;
-  margin-top: 10px;
-  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 6px;
 }
 .telemetry-bar {
   width: 100%;
-  flex-direction: row;
-  justify-content: space-between;
+  height: 88px;
   align-items: center;
-  margin-top: 14px;
-  padding: 8px 12px;
-  background-color: #111827;
-  border-radius: 14px;
+  margin-top: 17px;
+  padding: 0px 14px;
+  background-color: #171E17;
+  border-radius: 18px;
 }
-.spd-val {
-  font-size: 22px;
+.speed {
+  width: 104px;
+  flex-shrink: 0;
+  flex-direction: column;
+}
+.speed-value, .speed-paused {
+  width: 100%;
+  color: #D7FA52;
+  font-size: 36px;
   font-weight: bold;
-  color: #38BDF8;
+  lines: 1;
+  text-overflow: ellipsis;
 }
-.spd-paused {
-  font-size: 22px;
-  font-weight: bold;
-  color: #FFC400;
+.speed-paused {
+  color: #FFD071;
+  font-size: 28px;
 }
-.meta-val {
-  font-size: 20px;
-  color: #CBD5E1;
+.speed-unit, .stats-line {
+  color: #B5BFB1;
+  font-size: 18px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+.stats-divider {
+  width: 1px;
+  height: 44px;
+  flex-shrink: 0;
+  margin: 0px 10px;
+  background-color: #364435;
+}
+.ride-stats {
+  width: 147px;
+  flex-shrink: 0;
+  height: 51px;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.stats-line {
+  width: 100%;
 }
 .sync-hint {
+  color: #FFD071;
   font-size: 18px;
-  color: #FFC400;
-  margin-top: 6px;
+  lines: 1;
+  margin: 8px 4px 0px;
 }
 .idle-box {
   width: 100%;
   flex-direction: column;
   align-items: center;
-  margin-top: 44px;
+  margin-top: 51px;
 }
 .idle-icon {
-  width: 96px;
-  height: 96px;
-  margin-bottom: 18px;
+  width: 108px;
+  height: 108px;
 }
 .idle-title {
-  font-size: 34px;
-  color: #FFFFFF;
+  color: #F5F7F1;
+  font-size: 31px;
   font-weight: bold;
+  margin-top: 22px;
 }
 .idle-tip {
-  font-size: 22px;
-  color: #94A3B8;
-  margin-top: 12px;
+  width: 100%;
   text-align: center;
+  color: #B5BFB1;
+  font-size: 20px;
+  lines: 2;
+  margin-top: 8px;
 }
-.keep-badge {
-  font-size: 18px;
-  color: #00E676;
-  margin-top: 28px;
+.keep-btn {
+  width: 132px;
+  margin-top: 24px;
+}
+.keep-off {
+  color: #B5BFB1;
 }
 </style>

@@ -1,140 +1,331 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dashboardScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:background="@color/ride_background"
+    android:fillViewport="true"
+    android:scrollbarStyle="outsideOverlay">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="口袋骑行 (Pocket Ride Navi)"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="4dp" />
-
-        <TextView
-            android:id="@+id/tvStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="状态初始化中..."
-            android:textSize="14sp"
-            android:layout_marginBottom="12dp" />
-
-        <TextView
-            android:id="@+id/tvPreview"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#121826"
-            android:textColor="#00E676"
-            android:padding="12dp"
-            android:text="实时解析预览：等待高德骑行导航..."
-            android:textSize="14sp"
-            android:layout_marginBottom="14dp" />
-
-        <Button
-            android:id="@+id/btnGrantPermission"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="1. 开启通知使用权"
-            android:layout_marginBottom="8dp" />
-
-        <Button
-            android:id="@+id/btnGrantLocation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="2. 授予定位权限（启用手机码表与平滑距离外推）"
-            android:layout_marginBottom="8dp" />
-
-        <Button
-            android:id="@+id/btnBatteryWhitelist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="3. 设置后台电池无限制"
-            android:layout_marginBottom="8dp" />
-
-        <Button
-            android:id="@+id/btnToggleService"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="4. 启动骑行保活同步服务"
-            android:layout_marginBottom="8dp" />
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="24dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
+            android:gravity="center_vertical"
+            android:minHeight="50dp">
 
-            <Button
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:importantForAccessibility="no"
+                android:src="@mipmap/ic_ride_launcher" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:text="@string/app_name"
+                android:textColor="@color/ride_text"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvBandStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/ride_connection_badge"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:text="@string/ride_band_disconnected"
+                android:textColor="@color/ride_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/ride_navigation_panel"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/ride_navigation"
+                    android:textColor="@color/ride_accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSyncState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ride_sync_inactive"
+                    android:textColor="@color/ride_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:fontFamily="sans-serif-condensed"
+                android:text="@string/ride_navigation_idle"
+                android:textColor="@color/ride_text"
+                android:textSize="29sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRideRoad"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/ride_navigation_hint"
+                android:textColor="@color/ride_muted"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvRideRemain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/ride_muted"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnToggleService"
+                style="@style/RidePrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="13dp"
+                android:text="@string/ride_start_sync" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/ride_surface_panel"
+            android:gravity="center_vertical"
+            android:baselineAligned="false"
+            android:paddingVertical="13dp">
+
+            <LinearLayout style="@style/RideMeterCell">
+
+                <TextView
+                    android:id="@+id/tvRideSpeed"
+                    style="@style/RideMeterValue" />
+
+                <TextView
+                    android:id="@+id/tvRideSpeedLabel"
+                    style="@style/RideMeterLabel"
+                    android:text="@string/ride_current_speed" />
+            </LinearLayout>
+
+            <View style="@style/RideMeterDivider" />
+
+            <LinearLayout style="@style/RideMeterCell">
+
+                <TextView
+                    android:id="@+id/tvRideAverage"
+                    style="@style/RideMeterValue" />
+
+                <TextView
+                    style="@style/RideMeterLabel"
+                    android:text="@string/ride_average_speed" />
+            </LinearLayout>
+
+            <View style="@style/RideMeterDivider" />
+
+            <LinearLayout style="@style/RideMeterCell">
+
+                <TextView
+                    android:id="@+id/tvRideTrip"
+                    style="@style/RideMeterValue" />
+
+                <TextView
+                    style="@style/RideMeterLabel"
+                    android:text="@string/ride_trip_distance" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/RideSectionTitle"
+            android:layout_marginTop="19dp"
+            android:layout_marginBottom="7dp"
+            android:text="@string/ride_connection_permissions" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/ride_surface_panel"
+            android:orientation="vertical">
+
+            <LinearLayout
                 android:id="@+id/btnReconnectBand"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="刷新手环连接"
-                android:layout_marginEnd="6dp" />
+                style="@style/RidePermissionRow"
+                android:contentDescription="@string/ride_refresh_connection">
 
-            <Button
-                android:id="@+id/btnResetTrip"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="重置码表里程"
-                android:layout_marginStart="6dp" />
+                <TextView
+                    style="@style/RidePermissionLabel"
+                    android:text="@string/ride_refresh_connection" />
+
+                <TextView
+                    style="@style/RidePermissionState"
+                    android:text="@string/ride_refresh_action"
+                    android:textColor="@color/ride_accent" />
+            </LinearLayout>
+
+            <View style="@style/RidePermissionDivider" />
+
+            <LinearLayout
+                android:id="@+id/btnGrantPermission"
+                style="@style/RidePermissionRow">
+
+                <TextView
+                    style="@style/RidePermissionLabel"
+                    android:text="@string/ride_notification_access" />
+
+                <TextView
+                    android:id="@+id/tvNotificationAccess"
+                    style="@style/RidePermissionState" />
+            </LinearLayout>
+
+            <View style="@style/RidePermissionDivider" />
+
+            <LinearLayout
+                android:id="@+id/btnGrantLocation"
+                style="@style/RidePermissionRow">
+
+                <TextView
+                    style="@style/RidePermissionLabel"
+                    android:text="@string/ride_location_access" />
+
+                <TextView
+                    android:id="@+id/tvLocationAccess"
+                    style="@style/RidePermissionState" />
+            </LinearLayout>
+
+            <View style="@style/RidePermissionDivider" />
+
+            <LinearLayout
+                android:id="@+id/btnBatteryWhitelist"
+                style="@style/RidePermissionRow">
+
+                <TextView
+                    style="@style/RidePermissionLabel"
+                    android:text="@string/ride_background_access" />
+
+                <TextView
+                    android:id="@+id/tvBatteryAccess"
+                    style="@style/RidePermissionState" />
+            </LinearLayout>
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btnRunSimulation"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDiagnostics"
+            style="@style/RideSecondaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="5. 运行 5 步骑行模拟（含时速与距离外推测试）"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginTop="12dp"
+            android:text="@string/ride_show_diagnostics" />
 
         <LinearLayout
+            android:id="@+id/diagnosticsPanel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="8dp">
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
 
-            <Button
-                android:id="@+id/btnCopyLogs"
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="复制原始日志"
-                android:layout_marginEnd="6dp" />
+                android:paddingHorizontal="2dp"
+                android:textColor="@color/ride_muted"
+                android:textSize="13sp" />
 
-            <Button
-                android:id="@+id/btnClearLogs"
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="清空日志"
-                android:layout_marginStart="6dp" />
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRunSimulation"
+                    style="@style/RideSecondaryButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:text="@string/ride_run_simulation" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnResetTrip"
+                    style="@style/RideSecondaryButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:text="@string/ride_reset_trip" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCopyLogs"
+                    style="@style/RideSecondaryButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="5dp"
+                    android:layout_weight="1"
+                    android:text="@string/ride_copy_logs" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClearLogs"
+                    style="@style/RideSecondaryButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:text="@string/ride_clear_logs" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLogs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/ride_surface_panel"
+                android:minHeight="88dp"
+                android:padding="12dp"
+                android:text="@string/ride_logs_empty"
+                android:textColor="@color/ride_muted"
+                android:textSize="12sp"
+                android:textIsSelectable="true" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="实时抓取日志（用于核对高德通知字段）："
-            android:textStyle="bold"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="6dp" />
-
-        <TextView
-            android:id="@+id/tvLogs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="160dp"
-            android:background="#0F172A"
-            android:textColor="#CBD5E1"
-            android:fontFamily="monospace"
-            android:textSize="12sp"
-            android:padding="10dp"
-            android:text="暂无日志" />
     </LinearLayout>
 </ScrollView>

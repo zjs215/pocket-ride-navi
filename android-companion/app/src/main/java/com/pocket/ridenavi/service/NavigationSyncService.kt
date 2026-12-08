@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.pocket.ridenavi.telemetry.RideTelemetryTracker
 import com.pocket.ridenavi.ui.MainActivity
 import com.pocket.ridenavi.wearable.SyncStateStore
@@ -26,8 +28,13 @@ class NavigationSyncService : Service(), SyncStateStore.Listener {
         createNotificationChannel()
         SyncStateStore.addListener(this)
         WearableBridge.connectAndAuthorize(this)
-        RideTelemetryTracker.start(this)
-        startForeground(NOTIF_ID, buildNotification())
+        val connectedDeviceType = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val foregroundType = if (RideTelemetryTracker.start(this)) {
+            connectedDeviceType or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        } else {
+            connectedDeviceType
+        }
+        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(), foregroundType)
         isRunning = true
     }
 

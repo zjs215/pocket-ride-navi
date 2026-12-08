@@ -7,18 +7,27 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Button
+import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import com.pocket.ridenavi.R
+import com.pocket.ridenavi.databinding.ActivityMainBinding
 import com.pocket.ridenavi.model.NavPayload
 import com.pocket.ridenavi.model.TurnType
 import com.pocket.ridenavi.service.AmapNotificationListener
@@ -30,38 +39,47 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
 
-    private lateinit var tvStatus: TextView
-    private lateinit var tvPreview: TextView
-    private lateinit var tvLogs: TextView
-    private lateinit var btnToggleService: Button
+    private lateinit var binding: ActivityMainBinding
 
     private val handler = Handler(Looper.getMainLooper())
     private var simRunning = false
+    private val requestLocationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { renderUi() }
+    private val requestBluetoothPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startSyncService()
+            } else {
+                Toast.makeText(this, "开启骑行同步需要附近设备权限", Toast.LENGTH_SHORT).show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-
-        tvStatus = findViewById(R.id.tvStatus)
-        tvPreview = findViewById(R.id.tvPreview)
-        tvLogs = findViewById(R.id.tvLogs)
-        btnToggleService = findViewById(R.id.btnToggleService)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, windowInsets ->
+            val safeArea = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.updatePadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
 
         WearableBridge.ensureInit(this)
 
-        findViewById<Button>(R.id.btnGrantPermission).setOnClickListener {
+        binding.btnGrantPermission.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
-        findViewById<Button>(R.id.btnGrantLocation).setOnClickListener {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                REQ_LOCATION
+        binding.btnGrantLocation.setOnClickListener {
+            requestLocationPermission.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             )
         }
 
-        findViewById<Button>(R.id.btnBatteryWhitelist).setOnClickListener {
+        binding.btnBatteryWhitelist.setOnClickListener {
             try {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
@@ -72,43 +90,59 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
             }
         }
 
-        btnToggleService.setOnClickListener {
+        binding.btnToggleService.setOnClickListener {
             if (NavigationSyncService.isRunning) {
                 NavigationSyncService.stop(this)
+                handler.postDelayed({ renderUi() }, 300)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestBluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
             } else {
-                NavigationSyncService.start(this)
+                startSyncService()
             }
-            handler.postDelayed({ renderUi() }, 300)
         }
 
-        findViewById<Button>(R.id.btnReconnectBand).setOnClickListener {
+        binding.btnReconnectBand.setOnClickListener {
             WearableBridge.connectAndAuthorize(this)
             Toast.makeText(this, "正在刷新手环连接...", Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<Button>(R.id.btnResetTrip).setOnClickListener {
+        binding.btnResetTrip.setOnClickListener {
             RideTelemetryTracker.resetTrip()
             Toast.makeText(this, "本次骑行里程与均速已归零", Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<Button>(R.id.btnRunSimulation).setOnClickListener {
+        binding.btnRunSimulation.setOnClickListener {
             runCyclingSimulation()
         }
 
-        findViewById<Button>(R.id.btnCopyLogs).setOnClickListener {
+        binding.btnCopyLogs.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("PocketRideLogs", SyncStateStore.getLogsText()))
             Toast.makeText(this, "已复制日志到剪贴板", Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<Button>(R.id.btnClearLogs).setOnClickListener {
+        binding.btnClearLogs.setOnClickListener {
             SyncStateStore.clearLogs()
         }
+
+        binding.btnDiagnostics.setOnClickListener {
+            setDiagnosticsExpanded(!binding.diagnosticsPanel.isVisible)
+            if (binding.diagnosticsPanel.isVisible) {
+                binding.root.post { binding.root.smoothScrollTo(0, binding.btnDiagnostics.top) }
+            }
+        }
+        setDiagnosticsExpanded(savedInstanceState?.getBoolean(DIAGNOSTICS_EXPANDED) == true)
     }
 
     override fun onStart() {
         super.onStart()
         SyncStateStore.addListener(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
         renderUi()
     }
 
@@ -117,45 +151,93 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
         super.onStop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(DIAGNOSTICS_EXPANDED, binding.diagnosticsPanel.isVisible)
+    }
+
     override fun onStateChanged() {
         runOnUiThread { renderUi() }
     }
 
+    private fun startSyncService() {
+        NavigationSyncService.start(this)
+        handler.postDelayed({ renderUi() }, 300)
+    }
+
     private fun renderUi() {
-        val permOk = isNotificationListenerEnabled()
-        val locOk = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val sdkText = if (SyncStateStore.sdkLoaded) "已加载" else "未放 AAR（调试模式）"
+        renderConnection()
+        renderNavigation(SyncStateStore.lastPayload?.takeIf { it.state == 1 })
+        if (binding.diagnosticsPanel.isVisible) renderDiagnostics()
+    }
 
-        tvStatus.text = buildString {
-            appendLine("通知使用权：${if (permOk) "已授权" else "未授权"}  |  定位码表：${if (locOk) "已授权" else "未授权"}")
-            appendLine("穿戴 SDK：$sdkText")
-            append("手环设备：${SyncStateStore.connectedNodeName}")
+    private fun renderConnection() {
+        val bandConnected = SyncStateStore.connectedNodeId != null
+        binding.tvBandStatus.setText(if (bandConnected) R.string.ride_band_connected else R.string.ride_band_disconnected)
+        binding.tvBandStatus.setTextColor(getColor(if (bandConnected) R.color.ride_accent else R.color.ride_muted))
+
+        val running = NavigationSyncService.isRunning
+        binding.tvSyncState.setText(if (running) R.string.ride_sync_active else R.string.ride_sync_inactive)
+        binding.tvSyncState.setTextColor(getColor(if (running) R.color.ride_accent else R.color.ride_muted))
+        binding.btnToggleService.setText(if (running) R.string.ride_stop_sync else R.string.ride_start_sync)
+        binding.btnToggleService.backgroundTintList = ColorStateList.valueOf(
+            getColor(if (running) R.color.ride_icon_background else R.color.ride_accent)
+        )
+        binding.btnToggleService.setTextColor(getColor(if (running) R.color.ride_accent else R.color.ride_on_accent))
+
+        val locationGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val backgroundAllowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        renderPermission(binding.btnGrantPermission, binding.tvNotificationAccess, R.string.ride_notification_access, isNotificationListenerEnabled())
+        renderPermission(binding.btnGrantLocation, binding.tvLocationAccess, R.string.ride_location_access, locationGranted)
+        renderPermission(binding.btnBatteryWhitelist, binding.tvBatteryAccess, R.string.ride_background_access, backgroundAllowed)
+    }
+
+    private fun renderPermission(row: View, status: TextView, @StringRes label: Int, granted: Boolean) {
+        status.setText(if (granted) R.string.ride_permission_granted else R.string.ride_permission_missing)
+        status.setTextColor(getColor(if (granted) R.color.ride_accent else R.color.ride_muted))
+        val accessibleStatus = if (granted) R.string.ride_permission_granted else R.string.ride_permission_not_granted
+        row.contentDescription = getString(R.string.ride_permission_description, getString(label), getString(accessibleStatus))
+    }
+
+    private fun renderNavigation(payload: NavPayload?) {
+        binding.tvPreview.text = when {
+            payload == null -> getString(R.string.ride_navigation_idle)
+            payload.distM < 0 || payload.turn == TurnType.DEST -> payload.turn.labelZh
+            else -> getString(R.string.ride_navigation_turn, payload.turn.labelZh, payload.dist)
         }
-
-        btnToggleService.text = if (NavigationSyncService.isRunning) {
-            "4. 停止骑行保活同步服务"
-        } else {
-            "4. 启动骑行保活同步服务"
+        val headlineColor = when {
+            payload == null -> R.color.ride_text
+            payload.turn == TurnType.DEST -> R.color.ride_accent
+            payload.distM in 0..30 -> R.color.ride_urgent
+            payload.distM in 31..100 -> R.color.ride_warning
+            else -> R.color.ride_accent
         }
+        binding.tvPreview.setTextColor(getColor(headlineColor))
 
-        val p = SyncStateStore.lastPayload
-        tvPreview.text = if (p == null || p.state == 0) {
-            "实时解析预览：待机中（等待高德骑行导航）"
-        } else {
-            val metrics = if (p.speedMps >= 0.0) {
-                String.format(
-                    Locale.getDefault(),
-                    "\n速度 %.1f km/h · 均速 %.1f · 里程 %.2f km%s",
-                    p.speedMps * 3.6, p.avgKmh, p.tripKm, if (p.paused) " [暂停]" else ""
-                )
-            } else ""
-            "【${p.turn.labelZh}】 ${p.dist}\n${p.road}\n${p.remain}$metrics"
-        }
+        binding.tvRideRoad.text = payload?.road ?: getString(R.string.ride_navigation_hint)
+        binding.tvRideRoad.isVisible = binding.tvRideRoad.text.isNotBlank()
+        binding.tvRideRemain.text = payload?.remain.orEmpty()
+        binding.tvRideRemain.isVisible = binding.tvRideRemain.text.isNotBlank()
 
-        val logs = SyncStateStore.getLogsText()
-        tvLogs.text = logs.ifEmpty { "暂无日志" }
+        val telemetry = payload?.takeIf { it.speedMps >= 0.0 }
+        val blank = getString(R.string.ride_metric_unavailable)
+        val locale = Locale.getDefault()
+        binding.tvRideSpeed.text = telemetry?.let { String.format(locale, "%.1f", it.speedMps * 3.6) } ?: blank
+        binding.tvRideAverage.text = telemetry?.let { String.format(locale, "%.1f", it.avgKmh) } ?: blank
+        binding.tvRideTrip.text = telemetry?.let { String.format(locale, "%.2f", it.tripKm) } ?: blank
+        binding.tvRideSpeedLabel.setText(if (telemetry?.paused == true) R.string.ride_paused_speed else R.string.ride_current_speed)
+    }
+
+    private fun setDiagnosticsExpanded(expanded: Boolean) {
+        binding.diagnosticsPanel.isVisible = expanded
+        binding.btnDiagnostics.setText(if (expanded) R.string.ride_hide_diagnostics else R.string.ride_show_diagnostics)
+        if (expanded) renderDiagnostics()
+    }
+
+    private fun renderDiagnostics() {
+        val sdkStatus = if (SyncStateStore.sdkLoaded) R.string.ride_sdk_loaded else R.string.ride_sdk_unavailable
+        binding.tvStatus.text = getString(R.string.ride_sdk_status, getString(sdkStatus), SyncStateStore.connectedNodeName)
+        binding.tvLogs.text = SyncStateStore.getLogsText().ifEmpty { getString(R.string.ride_logs_empty) }
     }
 
     private fun runCyclingSimulation() {
@@ -187,6 +269,6 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
     }
 
     companion object {
-        private const val REQ_LOCATION = 2001
+        private const val DIAGNOSTICS_EXPANDED = "diagnostics_expanded"
     }
 }

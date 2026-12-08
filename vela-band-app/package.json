@@ -1,9 +1,12 @@
 {
   "name": "pocket-ride-navi-band",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "pocket-ride-navi - Xiaomi Smart Band 10 Pro Amap Cycling Navigation HUD",
   "scripts": {
-    "build": "aiot-toolkit build",
-    "release": "aiot-toolkit release"
+    "build": "aiot build",
+    "release": "aiot release"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
   }
 }

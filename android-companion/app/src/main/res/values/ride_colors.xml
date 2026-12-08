@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ride_background">#0C100D</color>
+    <color name="ride_surface">#161C17</color>
+    <color name="ride_panel_outline">#303A31</color>
+    <color name="ride_navigation_surface">#1B2518</color>
+    <color name="ride_navigation_outline">#394932</color>
+    <color name="ride_icon_background">#202A1C</color>
+    <color name="ride_text">#F5F7F1</color>
+    <color name="ride_muted">#AFB9AB</color>
+    <color name="ride_accent">#D7FA52</color>
+    <color name="ride_on_accent">#1B240D</color>
+    <color name="ride_warning">#FFD071</color>
+    <color name="ride_urgent">#FF8375</color>
+</resources>
