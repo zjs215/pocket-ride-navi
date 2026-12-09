@@ -3,7 +3,6 @@ package com.pocket.ridenavi.ui
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -119,7 +118,9 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
 
         binding.btnCopyLogs.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("PocketRideLogs", SyncStateStore.getLogsText()))
+            val logs = getString(R.string.ride_listener_diagnostics, notificationListenerStatus()) +
+                "\n" + SyncStateStore.getLogsText()
+            cm.setPrimaryClip(ClipData.newPlainText("PocketRideLogs", logs))
             Toast.makeText(this, "已复制日志到剪贴板", Toast.LENGTH_SHORT).show()
         }
 
@@ -143,6 +144,7 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
 
     override fun onResume() {
         super.onResume()
+        AmapNotificationListener.syncBinding(this)
         renderUi()
     }
 
@@ -187,7 +189,7 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
 
         val locationGranted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val backgroundAllowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-        renderPermission(binding.btnGrantPermission, binding.tvNotificationAccess, R.string.ride_notification_access, isNotificationListenerEnabled())
+        renderPermission(binding.btnGrantPermission, binding.tvNotificationAccess, R.string.ride_notification_access, AmapNotificationListener.hasAccess(this))
         renderPermission(binding.btnGrantLocation, binding.tvLocationAccess, R.string.ride_location_access, locationGranted)
         renderPermission(binding.btnBatteryWhitelist, binding.tvBatteryAccess, R.string.ride_background_access, backgroundAllowed)
     }
@@ -236,7 +238,9 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
 
     private fun renderDiagnostics() {
         val sdkStatus = if (SyncStateStore.sdkLoaded) R.string.ride_sdk_loaded else R.string.ride_sdk_unavailable
-        binding.tvStatus.text = getString(R.string.ride_sdk_status, getString(sdkStatus), SyncStateStore.connectedNodeName)
+        binding.tvStatus.text = getString(
+            R.string.ride_sdk_status, getString(sdkStatus), SyncStateStore.connectedNodeName, notificationListenerStatus()
+        )
         binding.tvLogs.text = SyncStateStore.getLogsText().ifEmpty { getString(R.string.ride_logs_empty) }
     }
 
@@ -262,11 +266,13 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
         }
     }
 
-    private fun isNotificationListenerEnabled(): Boolean {
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
-        val cn = ComponentName(this, AmapNotificationListener::class.java).flattenToString()
-        return flat.contains(cn)
-    }
+    private fun notificationListenerStatus(): String = getString(
+        when {
+            !AmapNotificationListener.hasAccess(this) -> R.string.ride_permission_not_granted
+            AmapNotificationListener.isConnected -> R.string.ride_listener_connected
+            else -> R.string.ride_listener_disconnected
+        }
+    )
 
     companion object {
         private const val DIAGNOSTICS_EXPANDED = "diagnostics_expanded"

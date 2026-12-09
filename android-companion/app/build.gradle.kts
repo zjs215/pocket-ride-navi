@@ -11,8 +11,8 @@ android {
         applicationId = "com.pocket.ridenavi" // 必须与 vela-band-app/src/manifest.json 的 package 一致
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

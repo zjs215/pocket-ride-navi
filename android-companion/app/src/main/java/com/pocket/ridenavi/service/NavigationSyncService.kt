@@ -36,6 +36,7 @@ class NavigationSyncService : Service(), SyncStateStore.Listener {
         }
         ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(), foregroundType)
         isRunning = true
+        AmapNotificationListener.syncBinding(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

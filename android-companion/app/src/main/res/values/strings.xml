@@ -32,7 +32,10 @@
     <string name="ride_copy_logs">复制日志</string>
     <string name="ride_clear_logs">清空日志</string>
     <string name="ride_logs_empty">暂无日志</string>
-    <string name="ride_sdk_status">穿戴 SDK：%1$s\n手环设备：%2$s</string>
+    <string name="ride_sdk_status">穿戴 SDK：%1$s\n手环设备：%2$s\n通知监听：%3$s</string>
+    <string name="ride_listener_diagnostics">通知监听：%1$s</string>
+    <string name="ride_listener_connected">已连接</string>
+    <string name="ride_listener_disconnected">已授权，未连接</string>
     <string name="ride_sdk_loaded">已加载</string>
     <string name="ride_sdk_unavailable">调试模式</string>
 </resources>
