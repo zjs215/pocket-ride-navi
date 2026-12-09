@@ -202,6 +202,21 @@ class MainActivity : AppCompatActivity(), SyncStateStore.Listener {
     }
 
     private fun renderNavigation(payload: NavPayload?) {
+        binding.ivNavigationArrow.isVisible = payload != null
+        if (payload != null) {
+            val arrow = when (payload.turn) {
+                TurnType.STRAIGHT -> R.drawable.nav_straight
+                TurnType.LEFT -> R.drawable.nav_left
+                TurnType.RIGHT -> R.drawable.nav_right
+                TurnType.SLIGHT_LEFT -> R.drawable.nav_slight_left
+                TurnType.SLIGHT_RIGHT -> R.drawable.nav_slight_right
+                TurnType.UTURN -> R.drawable.nav_uturn
+                TurnType.ROUNDABOUT -> R.drawable.nav_roundabout
+                TurnType.DEST -> R.drawable.nav_arrive
+                TurnType.REROUTE, TurnType.UNKNOWN -> R.drawable.nav_unknown
+            }
+            binding.ivNavigationArrow.setImageResource(arrow)
+        }
         binding.tvPreview.text = when {
             payload == null -> getString(R.string.ride_navigation_idle)
             payload.distM < 0 || payload.turn == TurnType.DEST -> payload.turn.labelZh

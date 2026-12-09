@@ -13,7 +13,7 @@
       </div>
     </div>
 
-    <div class="nav-box" if="{{ state === 1 }}">
+    <div class="nav-box" if="{{ state === 1 && !fullNavigation }}" onclick="toggleNavigationView">
       <div class="maneuver">
         <div class="arrow-frame">
           <image class="arrow" src="{{ arrowSrc }}"></image>
@@ -43,7 +43,18 @@
       <text class="sync-hint" if="{{ !connected || stale }}">{{ connected ? '正在重新同步…' : '手机连接已断开' }}</text>
     </div>
 
-    <div class="idle-box" else>
+    <div class="full-nav" if="{{ state === 1 && fullNavigation }}" onclick="toggleNavigationView">
+      <image class="full-arrow" src="{{ arrowSrc }}"></image>
+      <div class="full-distance-row">
+        <text class="{{ fullDistanceClass }}">{{ distanceValue }}</text>
+        <text class="full-distance-unit" if="{{ distanceUnit }}">{{ distanceUnit }}</text>
+      </div>
+      <text class="full-road">{{ road || turnLabel }}</text>
+      <text class="full-remain" if="{{ remain }}">{{ remain }}</text>
+      <text class="sync-hint" if="{{ !connected || stale }}">{{ connected ? '正在重新同步…' : '手机连接已断开' }}</text>
+    </div>
+
+    <div class="idle-box" if="{{ state !== 1 }}">
       <image class="idle-icon" src="/common/ride-icon.png"></image>
       <text class="idle-title">{{ connected ? '等待骑行导航' : '等待连接手机' }}</text>
       <text class="idle-tip">{{ connected ? '在高德地图开始骑行导航' : '打开手机端口袋骑行' }}</text>
@@ -80,6 +91,7 @@ export default {
   private: {
     conn: null,
     connected: false,
+    fullNavigation: false,
     keepOn: true,
     vibeEnabled: true,
     autoDimEnabled: true,
@@ -113,7 +125,8 @@ export default {
       return TURN_LABELS[this.safeTurn]
     },
     arrowSrc() {
-      return `/common/arrows/${this.safeTurn}.png`
+      const arrow = this.safeTurn === 'dest' ? 'arrive' : (this.safeTurn === 'reroute' ? 'unknown' : this.safeTurn)
+      return `/common/reference-arrows/${arrow}.png`
     },
     distanceValue() {
       if (this.displayDistM < 0) return this.rawDistText
@@ -132,6 +145,13 @@ export default {
     },
     distanceClass() {
       const size = this.distanceValue.length > 3 ? 'distance distance-wide' : 'distance'
+      if (this.turn === 'dest') return size + ' dist-normal'
+      if (this.displayDistM >= 0 && this.displayDistM <= 30) return size + ' dist-urgent'
+      if (this.displayDistM >= 0 && this.displayDistM <= 100) return size + ' dist-warn'
+      return size + ' dist-normal'
+    },
+    fullDistanceClass() {
+      const size = this.distanceValue.length > 4 ? 'full-distance full-distance-wide' : 'full-distance'
       if (this.turn === 'dest') return size + ' dist-normal'
       if (this.displayDistM >= 0 && this.displayDistM <= 30) return size + ' dist-urgent'
       if (this.displayDistM >= 0 && this.displayDistM <= 100) return size + ' dist-warn'
@@ -261,6 +281,10 @@ export default {
         console.log('parse error', e)
       }
     }
+  },
+
+  toggleNavigationView() {
+    this.fullNavigation = !this.fullNavigation
   },
 
   onExtrapolateTick() {
@@ -423,6 +447,52 @@ export default {
   width: 100%;
   flex-direction: column;
   margin-top: 21px;
+}
+.full-nav {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+}
+.full-arrow {
+  width: 180px;
+  height: 180px;
+}
+.full-distance-row {
+  width: 100%;
+  justify-content: center;
+  align-items: flex-end;
+}
+.full-distance {
+  font-size: 74px;
+  font-weight: bold;
+  lines: 1;
+}
+.full-distance-wide {
+  font-size: 50px;
+}
+.full-distance-unit {
+  color: #C5D0BF;
+  font-size: 24px;
+  margin: 0px 0px 10px 6px;
+}
+.full-road {
+  width: 100%;
+  text-align: center;
+  color: #F5F7F1;
+  font-size: 27px;
+  font-weight: bold;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.full-remain {
+  width: 100%;
+  text-align: center;
+  color: #B5BFB1;
+  font-size: 19px;
+  lines: 1;
+  text-overflow: ellipsis;
+  margin-top: 5px;
 }
 .maneuver {
   width: 100%;
